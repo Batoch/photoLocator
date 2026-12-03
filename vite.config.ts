@@ -1,14 +1,19 @@
+/// <reference types="vitest/config" />
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { viteSingleFile } from "vite-plugin-singlefile";
-import { fileURLToPath } from "node:url";
+import tailwindcss from "@tailwindcss/vite";
 
-// Everything (JS, CSS) is inlined into a single dist/index.html, so the page
-// can also be downloaded and opened locally.
 export default defineConfig({
-  plugins: [react(), viteSingleFile()],
-  base: "./",
+  plugins: [react(), tailwindcss()],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+  },
+  build: {
+    // MapLibre (~1 MB) is its own chunk, loaded only once a map is shown.
+    chunkSizeWarningLimit: 1200,
+  },
+  test: {
+    include: ["src/**/*.test.{ts,tsx}"],
   },
 });

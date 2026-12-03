@@ -1,8 +1,12 @@
-import { useEffect, useRef } from "react";
-import maplibregl from "maplibre-gl";
+import { useEffect, useEffectEvent, useRef } from "react";
+import * as maplibregl from "maplibre-gl";
 import type { ExpressionSpecification } from "maplibre-gl";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Lang } from "@/i18n";
+
+// MapLibre looks for its worker next to its own module, which no longer exists once bundled.
+maplibregl.setWorkerUrl(workerUrl);
 
 const STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
 const MARKER_COLOR = "#0c80b3";
@@ -14,11 +18,16 @@ interface Props {
   className?: string;
 }
 
+/** The style's original label expressions, per map, so they can be re-localized. */
+const originalLabels = new WeakMap<maplibregl.Map, Map<string, ExpressionSpecification>>();
+
 /**
  * Show place names in the UI language when OpenStreetMap has a translation
  * (name:fr, name:ko...), falling back to the style's original label.
  */
-function localizeLabels(map: maplibregl.Map, originals: Map<string, ExpressionSpecification>, lang: Lang) {
+function localizeLabels(map: maplibregl.Map, lang: Lang) {
+  let originals = originalLabels.get(map);
+  if (!originals) originalLabels.set(map, (originals = new Map()));
   for (const layer of map.getStyle().layers) {
     if (layer.type !== "symbol") continue;
     if (!originals.has(layer.id)) {
@@ -34,45 +43,40 @@ function localizeLabels(map: maplibregl.Map, originals: Map<string, ExpressionSp
   }
 }
 
-export function LocationMap({ latitude, longitude, lang, className }: Props) {
+export default function LocationMap({ latitude, longitude, lang, className }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markerRef = useRef<maplibregl.Marker | null>(null);
-  const originalsRef = useRef(new Map<string, ExpressionSpecification>());
-  const langRef = useRef(lang);
-  langRef.current = lang;
+
+  // Read the latest props from inside the map's own callbacks without re-creating the map.
+  const initialCenter = useEffectEvent((): [number, number] => [longitude, latitude]);
+  const onStyleLoad = useEffectEvent((map: maplibregl.Map) => localizeLabels(map, lang));
 
   // Create the map once per mount and destroy it on unmount.
   useEffect(() => {
-    const map = new maplibregl.Map({
-      container: containerRef.current!,
-      style: STYLE_URL,
-      center: [longitude, latitude],
-      zoom: 14,
-    });
+    const center = initialCenter();
+    const map = new maplibregl.Map({ container: containerRef.current!, style: STYLE_URL, center, zoom: 14 });
     map.addControl(new maplibregl.NavigationControl(), "top-right");
-    map.on("style.load", () => localizeLabels(map, originalsRef.current, langRef.current));
-    markerRef.current = new maplibregl.Marker({ color: MARKER_COLOR }).setLngLat([longitude, latitude]).addTo(map);
+    map.on("style.load", () => onStyleLoad(map));
+    markerRef.current = new maplibregl.Marker({ color: MARKER_COLOR }).setLngLat(center).addTo(map);
     mapRef.current = map;
     return () => {
       map.remove();
       mapRef.current = null;
       markerRef.current = null;
-      originalsRef.current.clear();
     };
-    // Initial position only; later changes are animated by the effect below.
   }, []);
 
+  // Move to new coordinates.
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
     markerRef.current?.setLngLat([longitude, latitude]);
-    map.flyTo({ center: [longitude, latitude], zoom: 14, duration: 1500 });
+    mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 14, duration: 1500 });
   }, [latitude, longitude]);
 
+  // Re-localize labels when the language changes (style.load handles the first load).
   useEffect(() => {
     const map = mapRef.current;
-    if (map?.isStyleLoaded()) localizeLabels(map, originalsRef.current, lang);
+    if (map?.isStyleLoaded()) localizeLabels(map, lang);
   }, [lang]);
 
   return <div ref={containerRef} className={className} data-testid="map" />;

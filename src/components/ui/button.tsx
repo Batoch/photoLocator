@@ -1,4 +1,4 @@
-import * as React from "react";
+import type { ComponentProps } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
@@ -9,7 +9,7 @@ const buttonVariants = cva(
       variant: {
         default: "bg-primary text-primary-foreground border border-primary-border",
         destructive: "bg-destructive text-destructive-foreground border border-destructive-border",
-        outline: "border [border-color:var(--button-outline)] shadow-xs active:shadow-none",
+        outline: "border [border-color:var(--button-outline)]",
         secondary: "border bg-secondary text-secondary-foreground border-secondary-border",
         ghost: "border border-transparent",
       },
@@ -24,12 +24,11 @@ const buttonVariants = cva(
   },
 );
 
-export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {}
-
-export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, ...props }, ref) => (
-    <button ref={ref} className={cn(buttonVariants({ variant, size, className }))} {...props} />
-  ),
-);
-Button.displayName = "Button";
+export function Button({
+  className,
+  variant,
+  size,
+  ...props
+}: ComponentProps<"button"> & VariantProps<typeof buttonVariants>) {
+  return <button className={cn(buttonVariants({ variant, size, className }))} {...props} />;
+}

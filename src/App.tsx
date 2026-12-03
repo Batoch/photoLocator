@@ -1,12 +1,25 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type ReactNode,
+} from "react";
 import { Camera, Image as ImageIcon, Info, MapPin, Navigation, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { LanguageSelect } from "@/components/LanguageSelect";
-import { LocationMap } from "@/components/LocationMap";
 import { useI18n, type MessageKey } from "@/i18n";
-import { isSupportedImage, readPhotoLocation, type PhotoLocation } from "@/lib/exif";
+import type { PhotoLocation } from "@/lib/exif";
+import { ACCEPT, isSupportedImage } from "@/lib/files";
 import { cn } from "@/lib/utils";
+
+// MapLibre is large (~1 MB): only download it once a photo with GPS data is loaded.
+const LocationMap = lazy(() => import("@/components/LocationMap"));
 
 export default function App() {
   const { t, lang, formatDate } = useI18n();
@@ -33,6 +46,8 @@ export default function App() {
     setPreviewFailed(false);
     setPreviewUrl(URL.createObjectURL(f));
     setIsLoading(true);
+    // The EXIF parser is loaded on first use to keep the initial page light.
+    const { readPhotoLocation } = await import("@/lib/exif");
     const result = await readPhotoLocation(f);
     if (result.ok) setLocation(result.location);
     else setError(result.error);
@@ -205,12 +220,14 @@ export default function App() {
                 <div className="lg:col-span-2">
                   {location ? (
                     <Card className="overflow-hidden" data-testid="map-container">
-                      <LocationMap
-                        latitude={location.latitude}
-                        longitude={location.longitude}
-                        lang={lang}
-                        className="h-[300px] w-full lg:h-[500px]"
-                      />
+                      <Suspense fallback={<div className="h-[300px] w-full lg:h-[500px]" />}>
+                        <LocationMap
+                          latitude={location.latitude}
+                          longitude={location.longitude}
+                          lang={lang}
+                          className="h-[300px] w-full lg:h-[500px]"
+                        />
+                      </Suspense>
                     </Card>
                   ) : (
                     <Card className="flex h-[300px] items-center justify-center bg-muted/20 lg:h-[500px]">
@@ -231,9 +248,20 @@ export default function App() {
                   <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
                 </div>
 
-                <div
+                {/* Hidden: the button below opens it. */}
+                <input
+                  ref={inputRef}
+                  type="file"
+                  accept={ACCEPT}
+                  className="hidden"
+                  aria-label={t("pick")}
+                  onChange={handleInput}
+                  data-testid="file-input"
+                />
+                <button
+                  type="button"
                   className={cn(
-                    "relative cursor-pointer rounded-xl border-2 border-dashed p-12 transition-all",
+                    "relative block w-full cursor-pointer rounded-xl border-2 border-dashed p-12 transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                     isDragging
                       ? "scale-[1.02] border-primary bg-primary/5"
                       : "border-border hover:border-primary/50 hover:bg-muted/30",
@@ -245,26 +273,22 @@ export default function App() {
                   onDragLeave={() => setIsDragging(false)}
                   onDrop={handleDrop}
                   onClick={() => inputRef.current?.click()}
+                  aria-label={t("pick")}
+                  aria-describedby="upload-formats"
                   data-testid="upload-zone"
                 >
-                  <input
-                    ref={inputRef}
-                    type="file"
-                    accept="image/*,.heic,.heif"
-                    className="hidden"
-                    onChange={handleInput}
-                    data-testid="file-input"
-                  />
-                  <div className="flex flex-col items-center gap-4">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted">
+                  <span className="flex flex-col items-center gap-4">
+                    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-muted">
                       <Upload className="h-6 w-6 text-muted-foreground" />
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-sm font-medium">{isDragging ? t("drop") : t("pick")}</p>
-                      <p className="text-xs text-muted-foreground">{t("formats")}</p>
-                    </div>
-                  </div>
-                </div>
+                    </span>
+                    <span className="space-y-1">
+                      <span className="block text-sm font-medium">{isDragging ? t("drop") : t("pick")}</span>
+                      <span id="upload-formats" className="block text-xs text-muted-foreground">
+                        {t("formats")}
+                      </span>
+                    </span>
+                  </span>
+                </button>
 
                 <div className="flex items-start gap-2 rounded-lg bg-muted/40 p-3 text-left">
                   <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
