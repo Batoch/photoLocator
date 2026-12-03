@@ -5,8 +5,11 @@ import type { LatLon } from "@/lib/geo";
 export type AddressState =
   { status: "off" } | { status: "loading" } | { status: "done"; address: Address | null } | { status: "error" };
 
-/** Address of a point, looked up only when `enabled` (the user opted in). */
-export function useAddress(point: LatLon | undefined, enabled: boolean, lang: string): AddressState {
+/**
+ * Address of a point, looked up only when `enabled` (the user opted in).
+ * Lookups are queued (1 per second): a higher `priority` is answered first.
+ */
+export function useAddress(point: LatLon | undefined, enabled: boolean, lang: string, priority = 0): AddressState {
   const latitude = enabled ? point?.latitude : undefined;
   const longitude = enabled ? point?.longitude : undefined;
   const key = latitude !== undefined && longitude !== undefined ? `${latitude},${longitude},${lang}` : null;
@@ -15,15 +18,14 @@ export function useAddress(point: LatLon | undefined, enabled: boolean, lang: st
   useEffect(() => {
     if (latitude === undefined || longitude === undefined) return;
     const requestKey = `${latitude},${longitude},${lang}`;
-    let cancelled = false;
-    reverseGeocode(latitude, longitude, lang).then(
-      (address) => !cancelled && setResult({ key: requestKey, state: { status: "done", address } }),
-      () => !cancelled && setResult({ key: requestKey, state: { status: "error" } }),
+    // Aborted when the point or the language changes, so stale lookups leave the queue.
+    const controller = new AbortController();
+    reverseGeocode(latitude, longitude, lang, { priority, signal: controller.signal }).then(
+      (address) => setResult({ key: requestKey, state: { status: "done", address } }),
+      () => !controller.signal.aborted && setResult({ key: requestKey, state: { status: "error" } }),
     );
-    return () => {
-      cancelled = true;
-    };
-  }, [latitude, longitude, lang]);
+    return () => controller.abort();
+  }, [latitude, longitude, lang, priority]);
 
   if (!key) return { status: "off" };
   return result?.key === key ? result.state : { status: "loading" };

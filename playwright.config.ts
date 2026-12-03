@@ -8,6 +8,8 @@ export default defineConfig({
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: "http://localhost:4173",
+    // Fixed, so capture times shown "on this device" don't depend on the machine.
+    timezoneId: "Europe/Paris",
     trace: "on-first-retry",
     launchOptions: {
       // Lets a pre-installed Chromium be used instead of `playwright install`.

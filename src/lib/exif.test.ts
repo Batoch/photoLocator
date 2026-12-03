@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseExifDate, readPhoto, type PhotoMeta } from "./exif";
+import { readPhoto, timeZoneAt, type PhotoMeta } from "./exif";
 import { isSupportedImage } from "./files";
 import { fixture } from "@/test/fixtures";
 
@@ -17,7 +17,8 @@ describe("readPhoto", () => {
     expect(m.location?.longitude).toBeCloseTo(2.2945, 4);
     expect(m.location?.altitude).toBe(35);
     expect(m.location?.heading).toBeUndefined();
-    expect(m.takenAt).toEqual(new Date(2024, 6, 14, 15, 30, 0));
+    // No offset in the file: the time zone of the place (Paris, summer time).
+    expect(m.takenAt).toMatchObject({ timeZone: "Europe/Paris", instant: new Date("2024-07-14T13:30:00Z") });
     expect(m.make).toBe("Apple");
     expect(m.model).toBe("iPhone 15");
   });
@@ -36,7 +37,8 @@ describe("readPhoto", () => {
   it("reads direction, technical details and the embedded thumbnail", async () => {
     const m = await meta("seoul.jpg");
     expect(m.location).toMatchObject({ heading: 225.5, headingRef: "true", altitude: 42 });
-    expect(m.takenAt).toEqual(new Date("2025-04-05T01:15:30.000Z"));
+    // OffsetTimeOriginal "+09:00".
+    expect(m.takenAt).toMatchObject({ timeZone: "Asia/Seoul", instant: new Date("2025-04-05T01:15:30.000Z") });
     expect(m).toMatchObject({
       lens: "iPhone 15 Pro back triple camera 6.765mm f/1.78",
       focalLength: 6.765,
@@ -70,16 +72,20 @@ describe("readPhoto", () => {
   });
 });
 
-describe("parseExifDate", () => {
-  it("parses local time", () => {
-    expect(parseExifDate("2024:07:14 15:30:00")).toEqual(new Date(2024, 6, 14, 15, 30, 0));
+describe("capture time", () => {
+  it("uses the UTC time of the GPS fix when there is no offset", async () => {
+    // Clock 2024-12-31 23:30:00, GPS fix 2025-01-01 04:29:58 UTC → UTC−5.
+    const m = await meta("new-york.jpg");
+    expect(m.takenAt).toMatchObject({ timeZone: "America/New_York", instant: new Date("2025-01-01T04:30:00Z") });
   });
-  it("uses the offset when present", () => {
-    expect(parseExifDate("2024:07:14 15:30:00", "+02:00")?.toISOString()).toBe("2024-07-14T13:30:00.000Z");
+  it("keeps the camera clock without location or offset", async () => {
+    const m = await meta("exif-no-gps.jpg");
+    expect(m.takenAt).toEqual({ wall: new Date("2023-01-02T03:04:05Z") });
   });
-  it("rejects garbage", () => {
-    expect(parseExifDate("0000:00:00 00:00:00")).toBeUndefined();
-    expect(parseExifDate("unknown")).toBeUndefined();
+  it("finds the time zone of a place", () => {
+    expect(timeZoneAt(48.8584, 2.2945)).toBe("Europe/Paris");
+    expect(timeZoneAt(37.5796, 126.977)).toBe("Asia/Seoul");
+    expect(timeZoneAt(200, 0)).toBeUndefined();
   });
 });
 

@@ -25,6 +25,7 @@ import { useI18n } from "@/i18n";
 import type { PhotoLocation, PhotoMeta } from "@/lib/exif";
 import { formatAperture, formatBytes, formatDimensions, formatExposure } from "@/lib/format";
 import { buildShareUrl, compassIndex, formatDecimal, formatDMS, mapLinks } from "@/lib/geo";
+import { formatCaptureTime } from "@/lib/captureTime";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -139,9 +140,12 @@ function LocationCard({
   addressesEnabled: boolean;
   onEnableAddresses: (enabled: boolean) => void;
 }) {
-  const { t, lang, formatDate, formatNumber } = useI18n();
+  const { t, lang, locale, formatNumber } = useI18n();
   const meta = photo.meta!;
-  const takenAt = meta.takenAt instanceof Date ? formatDate(meta.takenAt) : meta.takenAt;
+  const takenAt =
+    typeof meta.takenAt === "string"
+      ? { place: meta.takenAt }
+      : meta.takenAt && formatCaptureTime(meta.takenAt, locale);
   const camera = [meta.make, meta.model].filter(Boolean).join(" ");
   const links = mapLinks(location);
 
@@ -186,7 +190,13 @@ function LocationCard({
         <div className="space-y-2 border-t border-border pt-3 text-sm text-muted-foreground">
           {takenAt && (
             <Row icon={<Calendar />} testId="text-datetime">
-              {takenAt}
+              {takenAt.place}
+              {takenAt.yours && (
+                <span className="text-xs" data-testid="text-datetime-yours">
+                  {" "}
+                  ({t("yourTime", { time: takenAt.yours })})
+                </span>
+              )}
             </Row>
           )}
           {camera && (
@@ -248,7 +258,8 @@ function AddressBlock({
   onEnable: (enabled: boolean) => void;
 }) {
   const { t } = useI18n();
-  const state = useAddress(location, enabled, lang);
+  // The selected photo's address goes before the list's (e.g. after a language change).
+  const state = useAddress(location, enabled, lang, 1);
 
   if (state.status === "off") {
     return (
