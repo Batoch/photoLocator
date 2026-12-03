@@ -73,8 +73,8 @@ describe("readPhoto", () => {
 });
 
 describe("capture time", () => {
-  it("uses the UTC time of the GPS fix when there is no offset", async () => {
-    // Clock 2024-12-31 23:30:00, GPS fix 2025-01-01 04:29:58 UTC → UTC−5.
+  it("uses the time zone of the place when there is no offset", async () => {
+    // Clock 2024-12-31 23:30:00 in New York (UTC−5 in winter), as the GPS fix (04:29:58 UTC) agrees.
     const m = await meta("new-york.jpg");
     expect(m.takenAt).toMatchObject({ timeZone: "America/New_York", instant: new Date("2025-01-01T04:30:00Z") });
   });
