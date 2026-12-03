@@ -15,9 +15,16 @@ export interface PhotoEntry {
   preview?: Preview | null;
 }
 
+/** A request to show one photo on the map; `seq` changes on every click, even on the selected photo. */
+export interface FocusRequest {
+  id: string;
+  seq: number;
+}
+
 interface State {
   photos: PhotoEntry[];
   selectedId: string | null;
+  focus: FocusRequest | null;
 }
 
 type Action =
@@ -30,7 +37,11 @@ type Action =
 function reducer(state: State, action: Action): State {
   switch (action.type) {
     case "add":
-      return { photos: [...state.photos, ...action.photos], selectedId: action.photos[0]?.id ?? state.selectedId };
+      return {
+        ...state,
+        photos: [...state.photos, ...action.photos],
+        selectedId: action.photos[0]?.id ?? state.selectedId,
+      };
     case "update":
       return {
         ...state,
@@ -41,12 +52,12 @@ function reducer(state: State, action: Action): State {
       const photos = state.photos.filter((p) => p.id !== action.id);
       const selectedId =
         state.selectedId === action.id ? (photos[Math.min(index, photos.length - 1)]?.id ?? null) : state.selectedId;
-      return { photos, selectedId };
+      return { ...state, photos, selectedId };
     }
     case "clear":
-      return { photos: [], selectedId: null };
+      return { photos: [], selectedId: null, focus: null };
     case "select":
-      return { ...state, selectedId: action.id };
+      return { ...state, selectedId: action.id, focus: { id: action.id, seq: (state.focus?.seq ?? 0) + 1 } };
   }
 }
 
@@ -64,7 +75,7 @@ export function locationOf(photo: PhotoEntry | undefined): LatLon | undefined {
 }
 
 export function usePhotos() {
-  const [state, dispatch] = useReducer(reducer, { photos: [], selectedId: null });
+  const [state, dispatch] = useReducer(reducer, { photos: [], selectedId: null, focus: null });
   const photosRef = useRef(state.photos);
   useEffect(() => {
     photosRef.current = state.photos;
@@ -132,5 +143,5 @@ export function usePhotos() {
   const select = useCallback((id: string) => dispatch({ type: "select", id }), []);
 
   const selected = state.photos.find((p) => p.id === state.selectedId);
-  return { photos: state.photos, selected, addFiles, addLocation, remove, clear, select };
+  return { photos: state.photos, selected, focus: state.focus, addFiles, addLocation, remove, clear, select };
 }

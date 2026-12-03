@@ -4,6 +4,7 @@ import type { ExpressionSpecification, GeoJSONSource } from "maplibre-gl";
 import type { Feature, LineString } from "geojson";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
+import type { FocusRequest } from "@/hooks/usePhotos";
 import type { Lang } from "@/i18n";
 
 // MapLibre looks for its worker next to its own module, which no longer exists once bundled.
@@ -33,6 +34,8 @@ export interface MapPoint {
 interface Props {
   points: MapPoint[];
   selectedId: string | null;
+  /** Fly to this photo; a new `seq` flies again, even to the photo already selected. */
+  focus: FocusRequest | null;
   onSelect: (id: string) => void;
   lang: Lang;
   dark: boolean;
@@ -117,11 +120,11 @@ function routeColor(): string {
   return getComputedStyle(document.documentElement).getPropertyValue("--marker").trim() || "#0c80b3";
 }
 
-export default function PhotoMap({ points, selectedId, onSelect, lang, dark, className }: Props) {
+export default function PhotoMap({ points, selectedId, focus, onSelect, lang, dark, className }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markersRef = useRef(new Map<string, MarkerSet>());
-  const fittedRef = useRef<{ ids: string; selectedId: string | null } | null>(null);
+  const fittedRef = useRef<{ ids: string; focusSeq: number } | null>(null);
 
   // Latest props for map callbacks, without re-creating the map.
   const onStyleLoad = useEffectEvent((map: maplibregl.Map) => {
@@ -201,14 +204,15 @@ export default function PhotoMap({ points, selectedId, onSelect, lang, dark, cla
     (map.getSource(ROUTE_SOURCE) as GeoJSONSource | undefined)?.setData(routeData(points));
   }, [points, selectedId]);
 
-  // Frame all points when the set changes; follow the selection otherwise.
+  // Frame all points when photos are added or removed; zoom on a photo when it is clicked.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || points.length === 0) return;
     const ids = points.map((p) => p.id).join(",");
+    const focusSeq = focus?.seq ?? 0;
     const previous = fittedRef.current;
-    fittedRef.current = { ids, selectedId };
-    const selected = points.find((p) => p.id === selectedId);
+    fittedRef.current = { ids, focusSeq };
+    const target = focus && points.find((p) => p.id === focus.id);
 
     if (previous?.ids !== ids) {
       if (points.length === 1) {
@@ -222,10 +226,14 @@ export default function PhotoMap({ points, selectedId, onSelect, lang, dark, cla
         for (const p of points) bounds.extend([p.longitude, p.latitude]);
         map.fitBounds(bounds, { padding: 60, maxZoom: 15, duration: previous ? 1500 : 0 });
       }
-    } else if (previous.selectedId !== selectedId && selected) {
-      map.flyTo({ center: [selected.longitude, selected.latitude], zoom: Math.max(map.getZoom(), 12), duration: 1000 });
+    } else if (previous.focusSeq !== focusSeq && target) {
+      map.flyTo({
+        center: [target.longitude, target.latitude],
+        zoom: Math.max(map.getZoom(), SINGLE_ZOOM),
+        duration: 1000,
+      });
     }
-  }, [points, selectedId]);
+  }, [points, focus]);
 
   // Re-localize labels when the language changes (style.load handles new styles).
   useEffect(() => {

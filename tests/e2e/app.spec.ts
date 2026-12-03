@@ -25,6 +25,33 @@ async function mockNominatim(page: Page) {
 
 const map = (page: Page) => page.getByTestId("map").locator("canvas");
 
+async function centerOf(page: Page, testId: string) {
+  const box = (await page.getByTestId(testId).boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/** Waits until the markers are (or are not) inside the visible map area. */
+async function expectInView(page: Page, testIds: string[], inView = true) {
+  await expect(async () => {
+    const area = (await page.getByTestId("map").boundingBox())!;
+    for (const id of testIds) {
+      const { x, y } = await centerOf(page, id);
+      const inside = x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height;
+      expect(inside, id).toBe(inView);
+    }
+  }).toPass({ timeout: 5000 });
+}
+
+/** Waits until the map has flown to the marker (it sits in the middle of the map). */
+async function expectCentered(page: Page, testId: string) {
+  await expect(async () => {
+    const area = (await page.getByTestId("map").boundingBox())!;
+    const { x, y } = await centerOf(page, testId);
+    expect(Math.abs(x - (area.x + area.width / 2))).toBeLessThan(20);
+    expect(Math.abs(y - (area.y + area.height / 2))).toBeLessThan(20);
+  }).toPass({ timeout: 5000 });
+}
+
 test.describe("language", () => {
   test.use({ locale: "ko-KR" });
 
@@ -90,6 +117,30 @@ test.describe("photos", () => {
       .getByRole("button", { name: /Remove/ })
       .click();
     await expect(page.getByTestId("photo-count")).toHaveText("3 photos");
+  });
+
+  test("clicking a photo zooms on it, even when it is already selected", async ({ page }) => {
+    await page.goto("/");
+    await upload(page, "paris.jpg", "rio.jpg");
+    await expect(page.getByTestId("marker-2")).toBeVisible();
+    // Both photos are framed; photo 1 (Paris) is selected.
+    await expectInView(page, ["marker-1", "marker-2"]);
+    await expect(page.getByTestId("marker-1")).toHaveAttribute("aria-pressed", "true");
+
+    // Clicking the selected photo in the list zooms on it (Rio is then out of view).
+    await page.getByTestId("photo-item-1").getByRole("button").first().click();
+    await expectCentered(page, "marker-1");
+    await expectInView(page, ["marker-2"], false);
+
+    // Adding a photo frames everything again…
+    await page.getByTestId("file-input").setInputFiles(fixture("seoul.jpg"));
+    await expect(page.getByTestId("marker-3")).toBeVisible();
+    await expectInView(page, ["marker-1", "marker-2", "marker-3"]);
+    // …and clicking the new (already selected) photo's marker zooms on it.
+    await expect(page.getByTestId("marker-3")).toHaveAttribute("aria-pressed", "true");
+    await page.getByTestId("marker-3").click();
+    await expectCentered(page, "marker-3");
+    await expectInView(page, ["marker-1", "marker-2"], false);
   });
 
   test("the map comes back after 'Clear all' (regression)", async ({ page }) => {

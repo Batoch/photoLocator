@@ -28,7 +28,7 @@ function hasFiles(e: DragEvent): boolean {
 export default function App() {
   const { t, tn, lang } = useI18n();
   const { dark } = useTheme();
-  const { photos, selected, addFiles, addLocation, remove, clear, select } = usePhotos();
+  const { photos, selected, focus, addFiles, addLocation, remove, clear, select } = usePhotos();
   const [addressesEnabled, setAddressesEnabled] = usePersistentState("addresses", false, isBoolean);
   const [isDragging, setIsDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -208,6 +208,7 @@ export default function App() {
                         <PhotoMap
                           points={points}
                           selectedId={selected?.id ?? null}
+                          focus={focus}
                           onSelect={select}
                           lang={lang}
                           dark={dark}
