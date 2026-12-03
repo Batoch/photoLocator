@@ -11,6 +11,7 @@ A small web tool (a single, self-contained HTML page) that shows **where a photo
 - **EXIF extraction**: latitude, longitude and altitude, read with [exifr](https://github.com/MikeKovarik/exifr).
 - **Interactive map**: [MapLibre](https://maplibre.org/) with [OpenFreeMap](https://openfreemap.org/) tiles, centered on the photo's location.
 - **Google Maps link** to open the spot directly.
+- **3 languages**: English, French and Korean (UI and map labels). Picked automatically from the browser language, switchable from the header, remembered across visits; can be forced with `?lang=en|fr|ko`.
 - **100% local**: the photo is never uploaded; metadata is read in your browser.
 
 ## Usage
