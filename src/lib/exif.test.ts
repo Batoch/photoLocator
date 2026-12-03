@@ -1,43 +1,72 @@
-import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { parseExifDate, readPhotoLocation } from "./exif";
+import { parseExifDate, readPhoto, type PhotoMeta } from "./exif";
 import { isSupportedImage } from "./files";
+import { fixture } from "@/test/fixtures";
 
-const fixture = async (name: string) => new Blob([await readFile(`tests/fixtures/${name}`)]);
+async function meta(name: string): Promise<PhotoMeta> {
+  const result = await readPhoto(await fixture(name));
+  if (!result.ok) throw new Error(`${name} could not be read`);
+  return result.meta;
+}
 
-describe("readPhotoLocation", () => {
+describe("readPhoto", () => {
   it("reads coordinates, altitude, date and camera", async () => {
-    const result = await readPhotoLocation(await fixture("paris.jpg"));
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    const { location } = result;
-    expect(location.latitude).toBeCloseTo(48.8584, 4);
-    expect(location.longitude).toBeCloseTo(2.2945, 4);
-    expect(location.altitude).toBe(35);
-    expect(location.takenAt).toEqual(new Date(2024, 6, 14, 15, 30, 0));
-    expect(location.make).toBe("Apple");
-    expect(location.model).toBe("iPhone 15");
+    const m = await meta("paris.jpg");
+    expect(m.hasExif).toBe(true);
+    expect(m.location?.latitude).toBeCloseTo(48.8584, 4);
+    expect(m.location?.longitude).toBeCloseTo(2.2945, 4);
+    expect(m.location?.altitude).toBe(35);
+    expect(m.location?.heading).toBeUndefined();
+    expect(m.takenAt).toEqual(new Date(2024, 6, 14, 15, 30, 0));
+    expect(m.make).toBe("Apple");
+    expect(m.model).toBe("iPhone 15");
   });
 
   it("handles southern/western hemispheres and altitude below sea level", async () => {
-    const result = await readPhotoLocation(await fixture("rio.jpg"));
-    expect(result.ok && result.location).toMatchObject({ altitude: -12 });
-    if (!result.ok) return;
-    expect(result.location.latitude).toBeCloseTo(-22.9519, 4);
-    expect(result.location.longitude).toBeCloseTo(-43.2105, 4);
+    const m = await meta("rio.jpg");
+    expect(m.location?.latitude).toBeCloseTo(-22.9519, 4);
+    expect(m.location?.longitude).toBeCloseTo(-43.2105, 4);
+    expect(m.location?.altitude).toBe(-12);
   });
 
   it("reads the altitude when GPSAltitudeRef is missing", async () => {
-    const result = await readPhotoLocation(await fixture("no-altitude-ref.jpg"));
-    expect(result.ok && result.location.altitude).toBe(35);
+    expect((await meta("no-altitude-ref.jpg")).location?.altitude).toBe(35);
   });
 
-  it("reports a photo without GPS data", async () => {
-    expect(await readPhotoLocation(await fixture("no-gps.jpg"))).toEqual({ ok: false, error: "errNoGps" });
+  it("reads direction, technical details and the embedded thumbnail", async () => {
+    const m = await meta("seoul.jpg");
+    expect(m.location).toMatchObject({ heading: 225.5, headingRef: "true", altitude: 42 });
+    expect(m.takenAt).toEqual(new Date("2025-04-05T01:15:30.000Z"));
+    expect(m).toMatchObject({
+      lens: "iPhone 15 Pro back triple camera 6.765mm f/1.78",
+      focalLength: 6.765,
+      focalLength35: 24,
+      fNumber: 1.78,
+      exposureTime: 1 / 120,
+      iso: 50,
+      width: 96,
+      height: 64,
+      software: "17.5",
+    });
+    expect(m.thumbnail?.type).toBe("image/jpeg");
+    expect(m.thumbnail?.size).toBeGreaterThan(100);
   });
 
-  it("reports a file that is not an image", async () => {
-    expect(await readPhotoLocation(await fixture("not-an-image.jpg"))).toEqual({ ok: false, error: "errRead" });
+  it("reads HEIC files", async () => {
+    const m = await meta("seoul.heic");
+    expect(m.location?.latitude).toBeCloseTo(37.5796, 4);
+    expect(m.location?.heading).toBe(225.5);
+  });
+
+  it("distinguishes 'EXIF without GPS' from 'no EXIF at all'", async () => {
+    const withExif = await meta("exif-no-gps.jpg");
+    expect(withExif).toMatchObject({ hasExif: true, make: "Canon", location: undefined });
+    const without = await meta("no-gps.jpg");
+    expect(without).toMatchObject({ hasExif: false, location: undefined });
+  });
+
+  it("fails on a file that is not an image", async () => {
+    expect(await readPhoto(await fixture("not-an-image.jpg"))).toEqual({ ok: false });
   });
 });
 

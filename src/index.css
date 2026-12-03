@@ -133,3 +133,54 @@
     background-color: var(--elevate-2);
   }
 }
+
+/* Map markers (created by MapLibre outside React). */
+:root {
+  --marker: #0c80b3;
+}
+.dark {
+  --marker: #2f9fd6;
+}
+
+.pl-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 2px solid #fff;
+  background: var(--marker);
+  color: #fff;
+  font: 600 12px/1 var(--font-sans);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  cursor: pointer;
+  transition:
+    width 0.15s,
+    height 0.15s;
+}
+.pl-marker-selected {
+  width: 36px;
+  height: 36px;
+  font-size: 14px;
+  outline: 3px solid color-mix(in srgb, var(--marker) 35%, transparent);
+}
+.pl-marker:focus-visible {
+  outline: 3px solid var(--color-ring);
+}
+
+.pl-cone {
+  width: 90px;
+  height: 90px;
+  pointer-events: none;
+}
+.pl-cone svg {
+  width: 100%;
+  height: 100%;
+  fill: color-mix(in srgb, var(--marker) 25%, transparent);
+  stroke: color-mix(in srgb, var(--marker) 60%, transparent);
+  stroke-width: 1;
+}
+.pl-cone-selected svg {
+  fill: color-mix(in srgb, var(--marker) 40%, transparent);
+}

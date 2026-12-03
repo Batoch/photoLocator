@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { I18nContext, type I18n } from "./context";
-import { LANGUAGES, messages, type Lang } from "./messages";
+import { I18nContext, type I18n, type Vars } from "./context";
+import { LANGUAGES, messages, type Lang, type MessageKey } from "./messages";
 
 const STORAGE_KEY = "lang";
+
+function interpolate(text: string, vars?: Vars): string {
+  return vars ? text.replace(/\{(\w+)\}/g, (match, name: string) => (name in vars ? String(vars[name]) : match)) : text;
+}
 
 function isLang(value: unknown): value is Lang {
   return typeof value === "string" && value in messages;
@@ -45,10 +49,18 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<I18n>(() => {
     const locale = LANGUAGES.find((l) => l.code === lang)!.locale;
+    const plural = new Intl.PluralRules(locale);
+    const number = new Intl.NumberFormat(locale);
+    const t: I18n["t"] = (key, vars) => interpolate(messages[lang][key], vars);
     return {
       lang,
+      locale,
       setLang,
-      t: (key) => messages[lang][key],
+      t,
+      tn: (key, count) => {
+        const form = `${key}_${plural.select(count)}` as MessageKey;
+        return t(form in messages[lang] ? form : (`${key}_other` as MessageKey), { n: number.format(count) });
+      },
       formatDate: (date) =>
         date.toLocaleDateString(locale, {
           year: "numeric",
@@ -57,6 +69,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
           hour: "2-digit",
           minute: "2-digit",
         }),
+      formatNumber: (n, options) => new Intl.NumberFormat(locale, options).format(n),
     };
   }, [lang, setLang]);
 
