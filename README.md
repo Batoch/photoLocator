@@ -11,7 +11,7 @@ A small web tool that shows **where photos were taken**: drop pictures, it reads
 - **Formats**: JPEG, PNG, HEIC/HEIF, AVIF, WebP, TIFF. HEIC previews are decoded in the browser (libheif) when it can't display them; otherwise the embedded thumbnail is used.
 - **Location**: latitude, longitude, altitude, and the **direction** the camera was pointing (drawn as a cone on the map).
 - **Address** (opt-in): city, street and country from OpenStreetMap Nominatim. Off by default, as it sends the coordinates (never the photo); the choice is remembered.
-- **Capture time in the local time of the place**, with your own time next to it when it differs (e.g. *December 31, 2024 at 11:30 PM GMT-5 (your time: January 1, 2025 at 05:30 AM GMT+1)*). The time zone comes from the offset saved by the camera, else from the GPS clock (UTC), else from the location (offline time zone map).
+- **Capture time in the local time of the place**, with your own time next to it when it differs (e.g. _December 31, 2024 at 11:30 PM GMT-5 (your time: January 1, 2025 at 05:30 AM GMT+1)_). The time zone comes from the offset saved by the camera, else from the GPS clock (UTC), else from the location (offline time zone map).
 - **Technical details**: camera, lens, focal length (and 35 mm equivalent), aperture, shutter speed, ISO, dimensions, file size, software.
 - **Copy the coordinates** in decimal or degrees-minutes-seconds; open the spot in **Google Maps, Apple Maps or OpenStreetMap**.
 - **Share a location**: a link like `…/#lat=48.858400&lon=2.294500` that opens the map on that spot, without the photo (native share sheet on phones).
