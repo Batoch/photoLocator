@@ -1,6 +1,6 @@
 # 📍 Photo Locator
 
-A small web tool (a single, self-contained HTML page) that shows **where a photo was taken**: drop a picture, it reads the GPS coordinates from its EXIF metadata and displays the location on an interactive map.
+A small web tool that shows **where a photo was taken**: drop a picture, it reads the GPS coordinates from its EXIF metadata and displays the location on an interactive map.
 
 👉 **Live: [photolocator.batoch.fr](https://photolocator.batoch.fr)**
 
@@ -22,10 +22,47 @@ A small web tool (a single, self-contained HTML page) that shows **where a photo
 
 > Note: many apps (messaging apps, social networks) strip GPS metadata when sharing. Use the original file from your phone or camera.
 
+## Development
+
+Built with **React 18**, **TypeScript**, **Vite**, **Tailwind CSS**, [MapLibre GL](https://maplibre.org/) and [exifr](https://github.com/MikeKovarik/exifr). Requires Node.js 22+.
+
+```bash
+npm install
+npm run dev        # dev server with hot reload
+npm run build      # type-check + production build in dist/
+npm run preview    # serve the production build
+npm run format     # format with Prettier
+```
+
+### Project layout
+
+```
+index.html                    HTML entry (title/description are set at runtime per language)
+src/
+  main.tsx                    React root
+  App.tsx                     the page: upload zone, photo info, map
+  components/
+    LocationMap.tsx           MapLibre map, marker, localized place names
+    LanguageSelect.tsx        language picker
+    ui/                       Button, Card
+  i18n/
+    messages.ts               all UI strings (en / fr / ko)
+    index.tsx                 language detection, context, useI18n()
+  lib/exif.ts                 GPS / EXIF extraction
+  index.css                   Tailwind + theme colors (light and dark)
+public/CNAME                  custom domain
+```
+
+### Adding a language
+
+Add an entry to `LANGUAGES` and a matching block in `messages` in `src/i18n/messages.ts`; TypeScript flags any missing key.
+
 ## Offline use
 
-The page itself works offline: just download `index.html` and open it locally. Only the map tiles (and the font) need an internet connection.
+The build produces a single self-contained `dist/index.html` (all JS and CSS inlined): download it and open it locally. Only the map tiles (and the font) need an internet connection.
 
 ## Hosting
 
-The site is served by **GitHub Pages** from the `main` branch (repository root), with the custom domain set in the `CNAME` file.
+The site is built and deployed to **GitHub Pages** by the GitHub Actions workflow in `.github/workflows/deploy.yml` on every push to `main` (pull requests are only built). The custom domain comes from `public/CNAME`.
+
+In the repository settings, **Pages → Build and deployment → Source** must be set to **GitHub Actions**.

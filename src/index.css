@@ -1,0 +1,105 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --button-outline: rgba(0, 0, 0, 0.1);
+    --opaque-button-border-intensity: -8;
+    --elevate-1: rgba(0, 0, 0, 0.03);
+    --elevate-2: rgba(0, 0, 0, 0.08);
+
+    --background: 0 0% 100%;
+    --foreground: 0 0% 9%;
+    --border: 0 0% 91%;
+    --card: 0 0% 98%;
+    --card-foreground: 0 0% 9%;
+    --card-border: 0 0% 94%;
+    --primary: 200 80% 40%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 0 0% 92%;
+    --secondary-foreground: 0 0% 9%;
+    --muted: 0 0% 93%;
+    --muted-foreground: 0 0% 40%;
+    --accent: 200 14% 92%;
+    --accent-foreground: 0 0% 9%;
+    --destructive: 0 84% 42%;
+    --destructive-foreground: 0 0% 98%;
+    --input: 0 0% 75%;
+    --ring: 200 80% 40%;
+
+    --font-sans: "Satoshi", "Inter", sans-serif;
+    --font-mono: Menlo, monospace;
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    --button-outline: rgba(255, 255, 255, 0.1);
+    --opaque-button-border-intensity: 9;
+    --elevate-1: rgba(255, 255, 255, 0.04);
+    --elevate-2: rgba(255, 255, 255, 0.09);
+
+    --background: 0 0% 7%;
+    --foreground: 0 0% 98%;
+    --border: 0 0% 16%;
+    --card: 0 0% 9%;
+    --card-foreground: 0 0% 98%;
+    --card-border: 0 0% 13%;
+    --primary: 200 70% 55%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 0 0% 18%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 0 0% 19%;
+    --muted-foreground: 0 0% 65%;
+    --accent: 200 9% 17%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 0 84% 42%;
+    --destructive-foreground: 0 0% 98%;
+    --input: 0 0% 30%;
+    --ring: 200 70% 55%;
+  }
+
+  /* Button borders: a slightly darker (light mode) or lighter (dark mode) shade of the fill. */
+  :root,
+  .dark {
+    --primary-border: hsl(from hsl(var(--primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+    --secondary-border: hsl(from hsl(var(--secondary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+    --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+}
+
+@layer utilities {
+  /* Hover / press feedback: a translucent overlay that works on any background. */
+  .hover-elevate,
+  .active-elevate-2 {
+    position: relative;
+    z-index: 0;
+  }
+  .hover-elevate::after,
+  .active-elevate-2::after {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    z-index: 999;
+  }
+  .border.hover-elevate::after,
+  .border.active-elevate-2::after {
+    inset: -1px;
+  }
+  .hover-elevate:hover::after {
+    background-color: var(--elevate-1);
+  }
+  .active-elevate-2:active::after {
+    background-color: var(--elevate-2);
+  }
+}
