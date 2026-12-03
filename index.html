@@ -4,17 +4,27 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="author" content="Bapbap" />
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%93%8D%3C/text%3E%3C/svg%3E"
-    />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
     <link href="https://api.fontshare.com/v2/css?f[]=satoshi@300,400,500,700&display=swap" rel="stylesheet" />
     <!-- Title and description are replaced at runtime with the current language. -->
     <title>Photo Locator</title>
     <meta
       name="description"
-      content="Upload a photo to find out where it was taken. Reads the EXIF GPS data and shows it on an interactive map."
+      content="Drop photos to find out where they were taken. Reads the EXIF GPS data in your browser and shows it on an interactive map."
     />
+    <!-- Apply the saved theme before the first paint (see src/theme/ThemeProvider.tsx). -->
+    <script>
+      try {
+        var pref = JSON.parse(localStorage.getItem("theme") || '"system"');
+        if (pref === "dark" || (pref !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.documentElement.classList.add("dark");
+          document.documentElement.style.colorScheme = "dark";
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

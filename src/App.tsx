@@ -1,88 +1,122 @@
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type DragEvent,
-  type ReactNode,
-} from "react";
-import { Camera, Image as ImageIcon, Info, MapPin, Navigation, Upload, X } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Info, MapPin, Plus, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { LanguageSelect } from "@/components/LanguageSelect";
-import { useI18n, type MessageKey } from "@/i18n";
-import type { PhotoLocation } from "@/lib/exif";
+import { PhotoList } from "@/components/PhotoList";
+import { PhotoPanel } from "@/components/PhotoPanel";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { UpdateBanner } from "@/components/UpdateBanner";
+import type { MapPoint } from "@/components/PhotoMap";
+import { isBoolean, usePersistentState } from "@/hooks/usePersistentState";
+import { usePhotos } from "@/hooks/usePhotos";
+import { useI18n } from "@/i18n";
 import { ACCEPT, isSupportedImage } from "@/lib/files";
+import { parseShareHash } from "@/lib/geo";
 import { cn } from "@/lib/utils";
+import { useTheme } from "@/theme/context";
 
-// MapLibre is large (~1 MB): only download it once a photo with GPS data is loaded.
-const LocationMap = lazy(() => import("@/components/LocationMap"));
+// MapLibre is large (~300 kB gzip): only download it once there is something to show.
+const PhotoMap = lazy(() => import("@/components/PhotoMap"));
+
+const MAP_HEIGHT = "h-[340px] lg:h-[calc(100vh-11rem)] lg:min-h-[480px]";
+
+function hasFiles(e: DragEvent): boolean {
+  return Array.from(e.dataTransfer?.types ?? []).includes("Files");
+}
 
 export default function App() {
-  const { t, lang, formatDate } = useI18n();
-  const [file, setFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [previewFailed, setPreviewFailed] = useState(false);
-  const [location, setLocation] = useState<PhotoLocation | null>(null);
-  const [error, setError] = useState<MessageKey | null>(null);
+  const { t, tn, lang } = useI18n();
+  const { dark } = useTheme();
+  const { photos, selected, addFiles, addLocation, remove, clear, select } = usePhotos();
+  const [addressesEnabled, setAddressesEnabled] = usePersistentState("addresses", false, isBoolean);
   const [isDragging, setIsDragging] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Free the preview's object URL when it is replaced or on unmount.
+  const addSupported = useCallback(
+    (files: Iterable<File>) => addFiles(Array.from(files).filter(isSupportedImage)),
+    [addFiles],
+  );
+
+  // Drop anywhere on the page; paste with Ctrl+V.
   useEffect(() => {
-    return () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    let depth = 0;
+    const onDragEnter = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      depth++;
+      setIsDragging(true);
     };
-  }, [previewUrl]);
-
-  const handleFile = useCallback(async (f: File) => {
-    setFile(f);
-    setError(null);
-    setLocation(null);
-    setPreviewFailed(false);
-    setPreviewUrl(URL.createObjectURL(f));
-    setIsLoading(true);
-    // The EXIF parser is loaded on first use to keep the initial page light.
-    const { readPhotoLocation } = await import("@/lib/exif");
-    const result = await readPhotoLocation(f);
-    if (result.ok) setLocation(result.location);
-    else setError(result.error);
-    setIsLoading(false);
-  }, []);
-
-  const handleDrop = useCallback(
-    (e: DragEvent) => {
+    const onDragLeave = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) setIsDragging(false);
+    };
+    const onDragOver = (e: DragEvent) => {
+      if (hasFiles(e)) e.preventDefault();
+    };
+    const onDrop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
       e.preventDefault();
+      depth = 0;
       setIsDragging(false);
-      const f = e.dataTransfer.files[0];
-      if (f && isSupportedImage(f)) handleFile(f);
-    },
-    [handleFile],
+      addSupported(e.dataTransfer!.files);
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      const files = Array.from(e.clipboardData?.files ?? []);
+      if (!files.length) return;
+      e.preventDefault();
+      addSupported(files);
+    };
+    window.addEventListener("dragenter", onDragEnter);
+    window.addEventListener("dragleave", onDragLeave);
+    window.addEventListener("dragover", onDragOver);
+    window.addEventListener("drop", onDrop);
+    window.addEventListener("paste", onPaste);
+    return () => {
+      window.removeEventListener("dragenter", onDragEnter);
+      window.removeEventListener("dragleave", onDragLeave);
+      window.removeEventListener("dragover", onDragOver);
+      window.removeEventListener("drop", onDrop);
+      window.removeEventListener("paste", onPaste);
+    };
+  }, [addSupported]);
+
+  // Shared links: …/#lat=48.858400&lon=2.294500
+  useEffect(() => {
+    const open = () => {
+      const point = parseShareHash(window.location.hash);
+      if (point) addLocation(point);
+    };
+    open();
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, [addLocation]);
+
+  const clearAll = () => {
+    clear();
+    if (window.location.hash) history.replaceState(null, "", window.location.pathname + window.location.search);
+  };
+
+  const points = useMemo<MapPoint[]>(
+    () =>
+      photos.flatMap((photo, index) => {
+        const location = photo.meta?.location;
+        if (!location) return [];
+        return [
+          {
+            id: photo.id,
+            latitude: location.latitude,
+            longitude: location.longitude,
+            heading: location.heading,
+            label: String(index + 1),
+            title: photo.file?.name ?? t("sharedLocation"),
+            takenAt: photo.meta?.takenAt instanceof Date ? photo.meta.takenAt : undefined,
+          },
+        ];
+      }),
+    [photos, t],
   );
-
-  const handleInput = useCallback(
-    (e: ChangeEvent<HTMLInputElement>) => {
-      const f = e.target.files?.[0];
-      if (f) handleFile(f);
-    },
-    [handleFile],
-  );
-
-  const reset = useCallback(() => {
-    setFile(null);
-    setPreviewUrl(null);
-    setLocation(null);
-    setError(null);
-    setIsLoading(false);
-    if (inputRef.current) inputRef.current.value = "";
-  }, []);
-
-  const takenAt = location?.takenAt instanceof Date ? formatDate(location.takenAt) : location?.takenAt;
-  const camera = [location?.make, location?.model].filter(Boolean).join(" ");
+  const stillLoading = photos.some((p) => p.status === "loading");
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -94,211 +128,117 @@ export default function App() {
           <h1 className="text-base font-semibold tracking-tight" data-testid="app-title">
             Photo Locator
           </h1>
-          <LanguageSelect />
+          <div className="ml-auto flex items-center gap-1">
+            <ThemeToggle />
+            <LanguageSelect />
+          </div>
         </div>
       </header>
 
+      <UpdateBanner />
+
+      {/* Shared by the drop zone and the "Add photos" button. */}
+      <input
+        ref={inputRef}
+        type="file"
+        accept={ACCEPT}
+        multiple
+        className="hidden"
+        aria-label={t("pick")}
+        onChange={(e) => {
+          addSupported(e.target.files ?? []);
+          e.target.value = "";
+        }}
+        data-testid="file-input"
+      />
+
       <main className="flex-1 px-4 py-6">
         <div className="mx-auto max-w-6xl">
-          {file ? (
+          {photos.length === 0 ? (
+            <Landing isDragging={isDragging} onPick={() => inputRef.current?.click()} />
+          ) : (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <ImageIcon className="h-4 w-4" />
-                  <span className="max-w-[250px] truncate" data-testid="filename">
-                    {file.name}
-                  </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm text-muted-foreground" data-testid="photo-count">
+                  {tn("photoCount", photos.filter((p) => p.file).length || photos.length)}
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => inputRef.current?.click()}
+                    data-testid="button-add"
+                  >
+                    <Plus />
+                    {t("addPhotos")}
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={clearAll} data-testid="button-reset">
+                    <Trash2 />
+                    {t("clearAll")}
+                  </Button>
                 </div>
-                <Button variant="outline" size="sm" onClick={reset} data-testid="button-reset">
-                  <X className="mr-1.5 h-3.5 w-3.5" />
-                  {t("newPhoto")}
-                </Button>
               </div>
 
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <div className="space-y-4">
-                  {/* Browsers can't display HEIC/TIFF: hide the preview rather than show a broken image. */}
-                  {previewUrl && !previewFailed && (
-                    <Card className="overflow-hidden" data-testid="photo-preview">
-                      <img
-                        src={previewUrl}
-                        alt={file.name}
-                        className="h-48 w-full object-cover"
-                        onError={() => setPreviewFailed(true)}
-                      />
-                    </Card>
+                  {photos.length > 1 && (
+                    <PhotoList
+                      photos={photos}
+                      selectedId={selected?.id ?? null}
+                      onSelect={select}
+                      onRemove={remove}
+                      addressesEnabled={addressesEnabled}
+                    />
                   )}
-
-                  {location && (
-                    <Card className="space-y-3 p-4" data-testid="location-info">
-                      <div className="flex items-center gap-2">
-                        <MapPin className="h-4 w-4 text-primary" />
-                        <span className="text-sm font-medium">{t("location")}</span>
-                      </div>
-                      <div className="space-y-2 text-sm">
-                        <InfoRow icon={<Navigation className="h-3.5 w-3.5 text-muted-foreground" />} label={t("lat")}>
-                          <span className="font-mono text-xs" data-testid="text-latitude">
-                            {location.latitude.toFixed(6)}°
-                          </span>
-                        </InfoRow>
-                        <InfoRow
-                          icon={<Navigation className="h-3.5 w-3.5 rotate-90 text-muted-foreground" />}
-                          label={t("lon")}
-                        >
-                          <span className="font-mono text-xs" data-testid="text-longitude">
-                            {location.longitude.toFixed(6)}°
-                          </span>
-                        </InfoRow>
-                        {location.altitude !== undefined && (
-                          <InfoRow icon={<MapPin className="h-3.5 w-3.5 text-muted-foreground" />} label={t("alt")}>
-                            <span className="font-mono text-xs" data-testid="text-altitude">
-                              {Math.round(location.altitude)} m
-                            </span>
-                          </InfoRow>
-                        )}
-                      </div>
-
-                      {(takenAt || camera) && (
-                        <div className="space-y-2 border-t border-border pt-3">
-                          {takenAt && (
-                            <div className="flex items-center gap-2 text-sm">
-                              <Camera className="h-3.5 w-3.5 text-muted-foreground" />
-                              <span className="text-muted-foreground" data-testid="text-datetime">
-                                {takenAt}
-                              </span>
-                            </div>
-                          )}
-                          {camera && (
-                            <div className="flex items-center gap-2 text-sm">
-                              <Camera className="h-3.5 w-3.5 text-muted-foreground" />
-                              <span className="text-muted-foreground" data-testid="text-camera">
-                                {camera}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-full"
-                        onClick={() =>
-                          window.open(
-                            `https://www.google.com/maps?q=${location.latitude},${location.longitude}`,
-                            "_blank",
-                            "noopener,noreferrer",
-                          )
-                        }
-                        data-testid="button-google-maps"
-                      >
-                        <MapPin className="mr-1.5 h-3.5 w-3.5" />
-                        {t("openMaps")}
-                      </Button>
-                    </Card>
-                  )}
-
-                  {error && (
-                    <Card className="border-destructive/50 bg-destructive/5 p-4" data-testid="error-message">
-                      <div className="flex items-start gap-2">
-                        <Info className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
-                        <p className="text-sm text-destructive">{t(error)}</p>
-                      </div>
-                    </Card>
-                  )}
-
-                  {isLoading && (
-                    <Card className="p-4">
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                        <span>{t("analyzing")}</span>
-                      </div>
-                    </Card>
+                  {selected && (
+                    <PhotoPanel
+                      key={selected.id}
+                      photo={selected}
+                      addressesEnabled={addressesEnabled}
+                      onEnableAddresses={setAddressesEnabled}
+                    />
                   )}
                 </div>
 
-                <div className="lg:col-span-2">
-                  {location ? (
+                {/* On phones the map comes first, above the list and details. */}
+                <div className="order-first lg:sticky lg:top-4 lg:order-none lg:col-span-2 lg:self-start">
+                  {points.length > 0 ? (
                     <Card className="overflow-hidden" data-testid="map-container">
-                      <Suspense fallback={<div className="h-[300px] w-full lg:h-[500px]" />}>
-                        <LocationMap
-                          latitude={location.latitude}
-                          longitude={location.longitude}
+                      <Suspense fallback={<div className={MAP_HEIGHT} />}>
+                        <PhotoMap
+                          points={points}
+                          selectedId={selected?.id ?? null}
+                          onSelect={select}
                           lang={lang}
-                          className="h-[300px] w-full lg:h-[500px]"
+                          dark={dark}
+                          className={cn("w-full", MAP_HEIGHT)}
                         />
                       </Suspense>
                     </Card>
                   ) : (
-                    <Card className="flex h-[300px] items-center justify-center bg-muted/20 lg:h-[500px]">
+                    <Card className={cn("flex items-center justify-center bg-muted/20", MAP_HEIGHT)}>
                       <div className="space-y-2 text-center">
                         <MapPin className="mx-auto h-8 w-8 text-muted-foreground/40" />
-                        <p className="text-sm text-muted-foreground">{error ? t("noLocation") : t("mapPlaceholder")}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {stillLoading ? t("mapPlaceholder") : t("noLocation")}
+                        </p>
                       </div>
                     </Card>
                   )}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="flex min-h-[70vh] flex-col items-center justify-center">
-              <div className="w-full max-w-lg space-y-6 text-center">
-                <div className="space-y-2">
-                  <h2 className="text-xl font-semibold tracking-tight">{t("title")}</h2>
-                  <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
-                </div>
-
-                {/* Hidden: the button below opens it. */}
-                <input
-                  ref={inputRef}
-                  type="file"
-                  accept={ACCEPT}
-                  className="hidden"
-                  aria-label={t("pick")}
-                  onChange={handleInput}
-                  data-testid="file-input"
-                />
-                <button
-                  type="button"
-                  className={cn(
-                    "relative block w-full cursor-pointer rounded-xl border-2 border-dashed p-12 transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                    isDragging
-                      ? "scale-[1.02] border-primary bg-primary/5"
-                      : "border-border hover:border-primary/50 hover:bg-muted/30",
-                  )}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setIsDragging(true);
-                  }}
-                  onDragLeave={() => setIsDragging(false)}
-                  onDrop={handleDrop}
-                  onClick={() => inputRef.current?.click()}
-                  aria-label={t("pick")}
-                  aria-describedby="upload-formats"
-                  data-testid="upload-zone"
-                >
-                  <span className="flex flex-col items-center gap-4">
-                    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-muted">
-                      <Upload className="h-6 w-6 text-muted-foreground" />
-                    </span>
-                    <span className="space-y-1">
-                      <span className="block text-sm font-medium">{isDragging ? t("drop") : t("pick")}</span>
-                      <span id="upload-formats" className="block text-xs text-muted-foreground">
-                        {t("formats")}
-                      </span>
-                    </span>
-                  </span>
-                </button>
-
-                <div className="flex items-start gap-2 rounded-lg bg-muted/40 p-3 text-left">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                  <p className="text-xs leading-relaxed text-muted-foreground">{t("privacy")}</p>
                 </div>
               </div>
             </div>
           )}
         </div>
       </main>
+
+      {isDragging && photos.length > 0 && (
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/70 backdrop-blur-sm">
+          <div className="rounded-xl border-2 border-dashed border-primary bg-primary/5 px-10 py-8 text-sm font-medium">
+            {t("drop")}
+          </div>
+        </div>
+      )}
 
       <footer className="mt-auto border-t border-border px-4 py-4">
         <div className="mx-auto max-w-6xl text-xs text-muted-foreground">{t("footer")}</div>
@@ -307,12 +247,48 @@ export default function App() {
   );
 }
 
-function InfoRow({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+function Landing({ isDragging, onPick }: { isDragging: boolean; onPick: () => void }) {
+  const { t } = useI18n();
   return (
-    <div className="flex items-center gap-2">
-      {icon}
-      <span className="text-muted-foreground">{label}</span>
-      {children}
+    <div className="flex min-h-[70vh] flex-col items-center justify-center">
+      <div className="w-full max-w-lg space-y-6 text-center">
+        <div className="space-y-2">
+          <h2 className="text-xl font-semibold tracking-tight">{t("title")}</h2>
+          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+        </div>
+
+        <button
+          type="button"
+          className={cn(
+            "relative block w-full cursor-pointer rounded-xl border-2 border-dashed p-12 transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            isDragging
+              ? "scale-[1.02] border-primary bg-primary/5"
+              : "border-border hover:border-primary/50 hover:bg-muted/30",
+          )}
+          onClick={onPick}
+          aria-label={t("pick")}
+          aria-describedby="upload-formats"
+          data-testid="upload-zone"
+        >
+          <span className="flex flex-col items-center gap-4">
+            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-muted">
+              <Upload className="h-6 w-6 text-muted-foreground" />
+            </span>
+            <span className="space-y-1">
+              <span className="block text-sm font-medium">{isDragging ? t("drop") : t("pick")}</span>
+              <span id="upload-formats" className="block text-xs text-muted-foreground">
+                {t("formats")}
+              </span>
+            </span>
+          </span>
+        </button>
+        <p className="text-xs text-muted-foreground">{t("pasteHint")}</p>
+
+        <div className="flex items-start gap-2 rounded-lg bg-muted/40 p-3 text-left">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+          <p className="text-xs leading-relaxed text-muted-foreground">{t("privacy")}</p>
+        </div>
+      </div>
     </div>
   );
 }
