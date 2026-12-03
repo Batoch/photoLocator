@@ -248,7 +248,8 @@ function AddressBlock({
   onEnable: (enabled: boolean) => void;
 }) {
   const { t } = useI18n();
-  const state = useAddress(location, enabled, lang);
+  // The selected photo's address goes before the list's (e.g. after a language change).
+  const state = useAddress(location, enabled, lang, 1);
 
   if (state.status === "off") {
     return (

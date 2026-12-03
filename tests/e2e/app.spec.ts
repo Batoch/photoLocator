@@ -244,6 +244,23 @@ test.describe("photos", () => {
     await expect(page.getByTestId("button-show-address")).toBeVisible();
   });
 
+  test("after a language change, the selected photo's address is looked up first", async ({ page }) => {
+    const requests = await mockNominatim(page);
+    await page.goto("/?lang=en");
+    await upload(page, "paris.jpg", "rio.jpg", "seoul.jpg");
+    await page.getByTestId("photo-item-3").getByRole("button").first().click();
+    await page.getByTestId("button-show-address").click();
+    for (const n of [1, 2, 3]) await expect(page.getByTestId(`photo-item-${n}`)).toContainText("Paris, France");
+    expect(requests).toHaveLength(3);
+    expect(requests[0]).toContain("lat=37.5796");
+
+    await page.getByTestId("select-language").selectOption("fr");
+    await expect.poll(() => requests.length).toBe(4);
+    expect(requests[3]).toContain("lat=37.5796");
+    expect(requests[3]).toContain("accept-language=fr");
+    await expect.poll(() => requests.length, { timeout: 5000 }).toBe(6);
+  });
+
   test("download without GPS", async ({ page }) => {
     await page.goto("/");
     await upload(page, "seoul.jpg");
