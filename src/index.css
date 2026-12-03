@@ -142,6 +142,24 @@
   --marker: #2f9fd6;
 }
 
+/* MapLibre controls in dark mode. */
+.dark .maplibregl-ctrl-group,
+.dark .maplibregl-ctrl-attrib,
+.dark .maplibregl-ctrl-attrib.maplibregl-compact {
+  background-color: hsl(var(--card));
+  color: hsl(var(--foreground));
+}
+.dark .maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+.dark .maplibregl-ctrl-group button + button {
+  border-top-color: hsl(var(--border));
+}
+.dark .maplibregl-ctrl button .maplibregl-ctrl-icon,
+.dark .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+
 .pl-marker {
   display: flex;
   align-items: center;

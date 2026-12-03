@@ -17,7 +17,7 @@ A small web tool that shows **where photos were taken**: drop pictures, it reads
 - **Share a location**: a link like `…/#lat=48.858400&lon=2.294500` that opens the map on that spot, without the photo (native share sheet on phones).
 - **Remove the GPS data**: download a copy of a JPEG without its location, losslessly (date, camera and orientation are kept). Other formats are converted to a JPEG without metadata.
 - **Explains missing locations**: tells apart a photo stripped by a messaging app or a screenshot (no metadata at all) from one taken with location turned off, with tips to get the original.
-- **Full-screen map**, **dark mode** (system, light or dark; dark map style too).
+- **Full-screen map**, **dark mode** (system, light or dark). The map stays as detailed in dark mode (points of interest, 3D buildings): the light style is recolored on the fly.
 - **Installable app (PWA)** that works offline after the first visit (previously viewed map areas are cached).
 - **3 languages**: English, French and Korean (UI and map labels). Picked from the browser language, switchable from the header, remembered; can be forced with `?lang=en|fr|ko`.
 
@@ -77,6 +77,7 @@ src/
   lib/
     exif.ts                   EXIF reading: GPS, direction, camera details, thumbnail, time zone (lazy-loaded)
     captureTime.ts            capture time: offset / GPS clock / time zone, display in the place's and your time
+    darkStyle.ts              dark version of the map style (recolors the detailed light style)
     geo.ts                    coordinate formats, compass, map links, share links
     geocode.ts                Nominatim client (1 request/s, selected photo first, cached)
     preview.ts                displayable preview (native, HEIC decoding, thumbnail)

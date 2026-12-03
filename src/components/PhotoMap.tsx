@@ -1,19 +1,22 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 import * as maplibregl from "maplibre-gl";
-import type { ExpressionSpecification, GeoJSONSource } from "maplibre-gl";
+import type { ExpressionSpecification, GeoJSONSource, TransformStyleFunction } from "maplibre-gl";
 import type { Feature, LineString } from "geojson";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { FocusRequest } from "@/hooks/usePhotos";
+import { darkenStyle } from "@/lib/darkStyle";
 import type { Lang } from "@/i18n";
 
 // MapLibre looks for its worker next to its own module, which no longer exists once bundled.
 maplibregl.setWorkerUrl(workerUrl);
 
-const STYLES = {
-  light: "https://tiles.openfreemap.org/styles/liberty",
-  dark: "https://tiles.openfreemap.org/styles/dark",
-};
+/** Detailed style (points of interest, 3D buildings), recolored for dark mode. */
+const STYLE = "https://tiles.openfreemap.org/styles/liberty";
+const transformStyle =
+  (dark: boolean): TransformStyleFunction =>
+  (_previous, next) =>
+    dark ? darkenStyle(next) : next;
 const ROUTE_SOURCE = "photo-route";
 const SINGLE_ZOOM = 14;
 
@@ -139,7 +142,8 @@ export default function PhotoMap({ points, selectedId, focus, onSelect, lang, da
     const { first, dark: initialDark } = initialView();
     const map = new maplibregl.Map({
       container: containerRef.current!,
-      style: initialDark ? STYLES.dark : STYLES.light,
+      style: STYLE,
+      transformStyle: transformStyle(initialDark),
       center: first ? [first.longitude, first.latitude] : [0, 20],
       zoom: first ? SINGLE_ZOOM : 1,
     });
@@ -247,7 +251,7 @@ export default function PhotoMap({ points, selectedId, focus, onSelect, lang, da
     const map = mapRef.current;
     if (!map || styleRef.current === dark) return;
     styleRef.current = dark;
-    map.setStyle(dark ? STYLES.dark : STYLES.light, { diff: false });
+    map.setStyle(STYLE, { diff: false, transformStyle: transformStyle(dark) });
   }, [dark]);
 
   return <div ref={containerRef} className={className} data-testid="map" />;
