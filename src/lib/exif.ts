@@ -1,6 +1,8 @@
 import { createReader } from "exifreader/core";
 import { avif, heic, jpeg, png, tiff, webp } from "exifreader/formats";
 import { exif, gps, thumbnail } from "exifreader/groups";
+import tzLookup from "@photostructure/tz-lookup";
+import { captureTime, type CaptureTime } from "./captureTime";
 
 export interface PhotoLocation {
   latitude: number;
@@ -17,8 +19,8 @@ export interface PhotoMeta {
   /** Whether the file has any EXIF data at all (messaging apps and screenshots usually have none). */
   hasExif: boolean;
   location?: PhotoLocation;
-  /** Capture date as a Date, or the raw EXIF string when it can't be parsed. */
-  takenAt?: Date | string;
+  /** Capture time, or the raw EXIF string when it can't be parsed. */
+  takenAt?: CaptureTime | string;
   make?: string;
   model?: string;
   lens?: string;
@@ -45,17 +47,6 @@ const reader = createReader({
   groups: [exif, gps, thumbnail],
 });
 
-/** "2024:07:14 15:30:00" (+ optional "+02:00" offset) → Date, read as local time when there is no offset. */
-export function parseExifDate(value: string, offset?: string): Date | undefined {
-  const m = /^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(value.trim());
-  if (!m) return undefined;
-  const [, y, mo, d, h, mi, s] = m;
-  // Cameras without a set clock write "0000:00:00 00:00:00".
-  if (+y < 1900 || +mo < 1 || +mo > 12 || +d < 1 || +d > 31) return undefined;
-  const date = offset ? new Date(`${y}-${mo}-${d}T${h}:${mi}:${s}${offset}`) : new Date(+y, +mo - 1, +d, +h, +mi, +s);
-  return Number.isNaN(date.getTime()) ? undefined : date;
-}
-
 type Tag = { value?: unknown; description?: unknown } | undefined;
 
 function text(tag: Tag): string | undefined {
@@ -74,6 +65,15 @@ export function numberValue(tag: Tag): number | undefined {
     if (typeof num === "number" && typeof den === "number" && den !== 0) return num / den;
   }
   return undefined;
+}
+
+/** IANA time zone at a point ("Europe/Paris"), from an offline map of the zones. */
+export function timeZoneAt(latitude: number, longitude: number): string | undefined {
+  try {
+    return tzLookup(latitude, longitude);
+  } catch {
+    return undefined;
+  }
 }
 
 const positive = (n: number | undefined) => (n !== undefined && n > 0 ? n : undefined);
@@ -106,14 +106,25 @@ export async function readPhoto(file: Blob): Promise<ReadResult> {
     };
   }
 
-  const rawDate = text(e.DateTimeOriginal) ?? text(e.DateTime);
+  const original = text(e.DateTimeOriginal);
+  const rawDate = original ?? text(e.DateTime);
+  const takenAt =
+    rawDate &&
+    (captureTime({
+      dateTime: rawDate,
+      offset: original ? text(e.OffsetTimeOriginal) : text(e.OffsetTime),
+      gpsDate: text(e.GPSDateStamp),
+      gpsTime: text(e.GPSTimeStamp),
+      timeZone: location && timeZoneAt(location.latitude, location.longitude),
+    }) ??
+      rawDate);
   const thumb = tags.thumbnail;
   return {
     ok: true,
     meta: {
       hasExif: Object.keys(e).length > 0,
       location,
-      takenAt: rawDate ? (parseExifDate(rawDate, text(e.OffsetTimeOriginal)) ?? rawDate) : undefined,
+      takenAt: takenAt || undefined,
       make: text(e.Make),
       model: text(e.Model),
       lens: text(e.LensModel),

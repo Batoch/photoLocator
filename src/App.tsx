@@ -13,6 +13,7 @@ import { usePhotos } from "@/hooks/usePhotos";
 import { useI18n } from "@/i18n";
 import { ACCEPT, isSupportedImage } from "@/lib/files";
 import { parseShareHash } from "@/lib/geo";
+import { sortTime } from "@/lib/captureTime";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/theme/context";
 
@@ -110,7 +111,7 @@ export default function App() {
             heading: location.heading,
             label: String(index + 1),
             title: photo.file?.name ?? t("sharedLocation"),
-            takenAt: photo.meta?.takenAt instanceof Date ? photo.meta.takenAt : undefined,
+            time: typeof photo.meta?.takenAt === "object" ? sortTime(photo.meta.takenAt) : undefined,
           },
         ];
       }),

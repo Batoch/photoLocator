@@ -27,8 +27,8 @@ export interface MapPoint {
   title: string;
   /** Camera direction in degrees, drawn as a cone. */
   heading?: number;
-  /** Dated points are joined in chronological order. */
-  takenAt?: Date;
+  /** Capture time (ms), for joining dated points in chronological order. */
+  time?: number;
 }
 
 interface Props {
@@ -68,7 +68,7 @@ function localizeLabels(map: maplibregl.Map, lang: Lang) {
 }
 
 function routeData(points: MapPoint[]): Feature<LineString> {
-  const dated = points.filter((p) => p.takenAt).toSorted((a, b) => a.takenAt!.getTime() - b.takenAt!.getTime());
+  const dated = points.filter((p) => p.time !== undefined).toSorted((a, b) => a.time! - b.time!);
   return {
     type: "Feature",
     properties: {},

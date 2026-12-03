@@ -83,7 +83,8 @@ test.describe("photos", () => {
     await expect(page.getByTestId("text-latitude")).toHaveText("48.858400°");
     await expect(page.getByTestId("text-longitude")).toHaveText("2.294500°");
     await expect(page.getByTestId("text-altitude")).toHaveText("35 m");
-    await expect(page.getByTestId("text-datetime")).toHaveText("July 14, 2024 at 03:30 PM");
+    // Same time zone as this device (Europe/Paris): no second time.
+    await expect(page.getByTestId("text-datetime")).toHaveText("July 14, 2024 at 03:30 PM GMT+2");
     await expect(page.getByTestId("text-camera")).toHaveText("Apple iPhone 15");
     await expect(map(page)).toBeVisible();
     await expect(page.locator(".maplibregl-ctrl-fullscreen")).toBeVisible();
@@ -259,6 +260,18 @@ test.describe("photos", () => {
     expect(requests[3]).toContain("lat=37.5796");
     expect(requests[3]).toContain("accept-language=fr");
     await expect.poll(() => requests.length, { timeout: 5000 }).toBe(6);
+  });
+
+  test("shows the capture time where it was taken, and on this device", async ({ page }) => {
+    await page.goto("/");
+    await upload(page, "new-york.jpg");
+    await expect(page.getByTestId("text-datetime")).toHaveText(
+      "December 31, 2024 at 11:30 PM GMT-5 (your time: January 1, 2025 at 05:30 AM GMT+1)",
+    );
+    await page.getByTestId("select-language").selectOption("fr");
+    await expect(page.getByTestId("text-datetime")).toHaveText(
+      "31 décembre 2024 à 23:30 UTC−5 (chez vous : 1 janvier 2025 à 05:30 UTC+1)",
+    );
   });
 
   test("download without GPS", async ({ page }) => {

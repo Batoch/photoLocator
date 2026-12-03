@@ -13,7 +13,6 @@ export interface I18n {
   t: (key: MessageKey, vars?: Vars) => string;
   /** Plural form for `count`, with `{n}` replaced by the formatted count. */
   tn: (key: PluralKey, count: number) => string;
-  formatDate: (date: Date) => string;
   formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string;
 }
 

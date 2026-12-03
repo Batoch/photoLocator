@@ -61,14 +61,6 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         const form = `${key}_${plural.select(count)}` as MessageKey;
         return t(form in messages[lang] ? form : (`${key}_other` as MessageKey), { n: number.format(count) });
       },
-      formatDate: (date) =>
-        date.toLocaleDateString(locale, {
-          year: "numeric",
-          month: "long",
-          day: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
       formatNumber: (n, options) => new Intl.NumberFormat(locale, options).format(n),
     };
   }, [lang, setLang]);

@@ -20,7 +20,13 @@ describe("stripGpsFromJpeg", () => {
     if (!after.ok || !before.ok) return;
     expect(after.meta.location).toBeUndefined();
     expect(after.meta.make).toBe("Apple");
-    expect(after.meta.takenAt).toEqual(before.meta.takenAt);
+    // Same clock time and moment (from the offset); the time zone came from the removed location.
+    expect(after.meta.takenAt).toMatchObject({
+      wall: new Date("2025-04-05T10:15:30Z"),
+      instant: new Date("2025-04-05T01:15:30Z"),
+      offsetMinutes: 540,
+    });
+    expect(before.meta.takenAt).toMatchObject({ instant: new Date("2025-04-05T01:15:30Z") });
     expect(after.meta.lens).toBe(before.meta.lens);
     expect(after.meta.thumbnail?.size).toBe(before.meta.thumbnail?.size);
   });
