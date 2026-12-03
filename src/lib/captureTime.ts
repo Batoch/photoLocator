@@ -1,7 +1,9 @@
 /**
  * When a photo was taken. EXIF stores the camera's clock time ("2024:07:14 15:30:00") without a
  * time zone; the moment itself is worked out from, in order: the offset saved by recent cameras
- * and phones (OffsetTimeOriginal), the UTC time of the GPS fix, or the time zone of the place.
+ * and phones (OffsetTimeOriginal), the time zone of the place (with its summer time rules), or
+ * the UTC time of the GPS fix. GPS times come last: many devices write the time of an older fix,
+ * or even their local time, which would shift the result by an hour or more.
  */
 export interface CaptureTime {
   /** The camera's clock time, stored in the UTC fields of a Date (only the fields matter). */
@@ -97,14 +99,19 @@ export function captureTime({
 }: CaptureTimeInput): CaptureTime | undefined {
   const wall = parseWallClock(dateTime);
   if (!wall) return undefined;
-  const offsetMinutes = parseOffset(offset) ?? offsetFromGps(wall, gpsDate, gpsTime);
-  const instant =
-    offsetMinutes !== undefined
-      ? new Date(wall.getTime() - offsetMinutes * MINUTE)
-      : timeZone
-        ? wallToInstant(wall, timeZone)
-        : undefined;
-  return { wall, instant, timeZone, offsetMinutes: timeZone ? undefined : offsetMinutes };
+  const fileOffset = parseOffset(offset);
+  if (fileOffset !== undefined) {
+    return {
+      wall,
+      instant: new Date(wall.getTime() - fileOffset * MINUTE),
+      timeZone,
+      offsetMinutes: timeZone ? undefined : fileOffset,
+    };
+  }
+  if (timeZone) return { wall, instant: wallToInstant(wall, timeZone), timeZone };
+  const gpsOffset = offsetFromGps(wall, gpsDate, gpsTime);
+  if (gpsOffset === undefined) return { wall };
+  return { wall, instant: new Date(wall.getTime() - gpsOffset * MINUTE), offsetMinutes: gpsOffset };
 }
 
 /** For sorting photos chronologically (the clock time when the moment is unknown). */

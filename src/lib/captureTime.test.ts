@@ -58,6 +58,19 @@ describe("captureTime", () => {
     expect(t?.instant).toEqual(new Date("2024-07-14T06:30:00Z"));
     expect(t?.timeZone).toBe("Europe/Paris");
   });
+  it("then the time zone of the place, with its summer time", () => {
+    expect(captureTime({ dateTime, timeZone: "Europe/Paris" })?.instant).toEqual(new Date("2024-07-14T13:30:00Z"));
+    expect(captureTime({ dateTime: "2024:01:14 15:30:00", timeZone: "Europe/Paris" })?.instant).toEqual(
+      new Date("2024-01-14T14:30:00Z"),
+    );
+    expect(captureTime({ dateTime: "2024:01:14 15:30:00", timeZone: "Australia/Sydney" })?.instant).toEqual(
+      new Date("2024-01-14T04:30:00Z"),
+    );
+  });
+  it("rather than a GPS time, which can be an older fix", () => {
+    const t = captureTime({ dateTime, gpsDate: "2024:07:14", gpsTime: "12:30:00", timeZone: "Europe/Paris" });
+    expect(t?.instant).toEqual(new Date("2024-07-14T13:30:00Z"));
+  });
   it("then the GPS time, rounded to a quarter of an hour", () => {
     const t = captureTime({ dateTime, gpsDate: "2024:07:14", gpsTime: "13:29:41" });
     expect(t).toEqual({
@@ -65,9 +78,6 @@ describe("captureTime", () => {
       instant: new Date("2024-07-14T13:30:00Z"),
       offsetMinutes: 120,
     });
-  });
-  it("then the time zone of the place", () => {
-    expect(captureTime({ dateTime, timeZone: "Europe/Paris" })?.instant).toEqual(new Date("2024-07-14T13:30:00Z"));
   });
   it("ignores a GPS time too far from the clock", () => {
     expect(captureTime({ dateTime, gpsDate: "2024:07:16", gpsTime: "13:30:00" })?.instant).toBeUndefined();
