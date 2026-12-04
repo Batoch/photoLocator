@@ -19,6 +19,11 @@ export interface PhotoMeta {
   /** Whether the file has any EXIF data at all (messaging apps and screenshots usually have none). */
   hasExif: boolean;
   location?: PhotoLocation;
+  /**
+   * The file has GPS fields but no usable position (empty, or zeroed to 0°, 0°): the location
+   * was removed, typically by the Android photo picker.
+   */
+  locationRemoved?: boolean;
   /** Capture time, or the raw EXIF string when it can't be parsed. */
   takenAt?: CaptureTime | string;
   make?: string;
@@ -88,8 +93,10 @@ export async function readPhoto(file: Blob): Promise<ReadResult> {
   const e = tags.exif ?? {};
   const { Latitude: latitude, Longitude: longitude, Altitude: altitude } = tags.gps ?? {};
 
+  // 0°, 0° (open sea in the Gulf of Guinea) is what the Android photo picker leaves in place of the position.
+  const zeroed = latitude === 0 && longitude === 0;
   let location: PhotoLocation | undefined;
-  if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+  if (Number.isFinite(latitude) && Number.isFinite(longitude) && !zeroed) {
     const heading = numberValue(e.GPSImgDirection);
     location = {
       latitude: latitude!,
@@ -124,6 +131,7 @@ export async function readPhoto(file: Blob): Promise<ReadResult> {
     meta: {
       hasExif: Object.keys(e).length > 0,
       location,
+      locationRemoved: !location && (zeroed || "GPSLatitude" in e || "GPSLongitude" in e) ? true : undefined,
       takenAt: takenAt || undefined,
       make: text(e.Make),
       model: text(e.Model),

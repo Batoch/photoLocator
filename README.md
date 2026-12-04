@@ -16,7 +16,8 @@ A small web tool that shows **where photos were taken**: drop pictures, it reads
 - **Copy the coordinates** in decimal or degrees-minutes-seconds; open the spot in **Google Maps, Apple Maps or OpenStreetMap**.
 - **Share a location**: a link like `…/#lat=48.858400&lon=2.294500` that opens the map on that spot, without the photo (native share sheet on phones).
 - **Remove the GPS data**: download a copy of a JPEG without its location, losslessly (date, camera and orientation are kept). Other formats are converted to a JPEG without metadata.
-- **Explains missing locations**: tells apart a photo stripped by a messaging app or a screenshot (no metadata at all) from one taken with location turned off, with tips to get the original.
+- **Explains missing locations**: tells apart a photo stripped by a messaging app or a screenshot (no metadata at all), one whose position was removed (empty or zeroed GPS fields) and one taken with location turned off, with tips to get the original.
+- **Keeps the location on Android**: Chrome's photo picker removes it from the photos it hands over, so on Android the file input also accepts a non-image type, which makes Chrome open the regular file chooser instead.
 - **Full-screen map**, **dark mode** (system, light or dark). The map stays as detailed in dark mode (points of interest, 3D buildings): the light style is recolored on the fly.
 - **Installable app (PWA)** that works offline after the first visit (previously viewed map areas are cached).
 - **3 languages**: English, French and Korean (UI and map labels). Picked from the browser language, switchable from the header, remembered; can be forced with `?lang=en|fr|ko`.

@@ -98,7 +98,11 @@ const en = {
   noGpsExplainCamera:
     "This photo has metadata ({camera}) but no position: location was probably turned off in the camera.",
   noGpsExplain: "This photo has metadata but no position: location was probably turned off in the camera.",
+  locationRemovedExplain:
+    "The position was removed from this photo (its GPS fields are empty). The Android photo picker does this, as do some apps when sharing.",
   tipsTitle: "How to get a photo with its location",
+  tipAndroid:
+    "On Android, choose the photo with Files (Browse › DCIM › Camera) rather than with the Photos or Gallery picker, which removes the location.",
   tipOriginal:
     "Use the original file from the phone or camera (AirDrop, USB cable, download from Google Photos or iCloud).",
   tipWhatsapp: "In WhatsApp, send the photo as a document rather than as a photo.",
@@ -206,6 +210,10 @@ export const messages: Record<Lang, Record<MessageKey, string>> = {
       "Cette photo a des métadonnées ({camera}) mais pas de position : la localisation était sans doute désactivée dans l'appareil photo.",
     noGpsExplain:
       "Cette photo a des métadonnées mais pas de position : la localisation était sans doute désactivée dans l'appareil photo.",
+    locationRemovedExplain:
+      "La position a été retirée de cette photo (ses champs GPS sont vides). Le sélecteur de photos d'Android fait cela, tout comme certaines applications lors d'un partage.",
+    tipAndroid:
+      "Sur Android, choisissez la photo avec Fichiers (Parcourir › DCIM › Camera) plutôt qu'avec le sélecteur Photos ou Galerie, qui retire la position.",
     tipsTitle: "Comment obtenir une photo avec sa position",
     tipOriginal:
       "Utilisez le fichier d'origine du téléphone ou de l'appareil (AirDrop, câble USB, téléchargement depuis Google Photos ou iCloud).",
@@ -306,6 +314,10 @@ export const messages: Record<Lang, Record<MessageKey, string>> = {
       "이 사진에는 메타데이터({camera})는 있지만 위치 정보가 없습니다. 카메라의 위치 서비스가 꺼져 있었던 것 같습니다.",
     noGpsExplain:
       "이 사진에는 메타데이터는 있지만 위치 정보가 없습니다. 카메라의 위치 서비스가 꺼져 있었던 것 같습니다.",
+    locationRemovedExplain:
+      "이 사진에서 위치 정보가 삭제되었습니다 (GPS 항목이 비어 있음). Android 사진 선택 도구나 일부 앱이 공유할 때 이렇게 합니다.",
+    tipAndroid:
+      "Android에서는 위치 정보를 삭제하는 사진/갤러리 선택 도구 대신 파일 앱(찾아보기 › DCIM › Camera)으로 사진을 선택하세요.",
     tipsTitle: "위치 정보가 있는 사진을 얻는 방법",
     tipOriginal: "휴대폰이나 카메라의 원본 파일을 사용하세요 (AirDrop, USB 케이블, Google 포토나 iCloud에서 다운로드).",
     tipWhatsapp: "카카오톡이나 WhatsApp에서는 사진 대신 파일(문서)로 보내세요.",
