@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readPhoto, timeZoneAt, type PhotoMeta } from "./exif";
-import { isSupportedImage } from "./files";
+import { acceptFor, isSupportedImage } from "./files";
 import { fixture } from "@/test/fixtures";
 
 async function meta(name: string): Promise<PhotoMeta> {
@@ -67,6 +67,13 @@ describe("readPhoto", () => {
     expect(without).toMatchObject({ hasExif: false, location: undefined });
   });
 
+  it("treats a position zeroed by the Android photo picker as removed", async () => {
+    const m = await meta("android-picker.jpg");
+    expect(m).toMatchObject({ hasExif: true, make: "samsung", location: undefined, locationRemoved: true });
+    expect((await meta("exif-no-gps.jpg")).locationRemoved).toBeUndefined();
+    expect((await meta("paris.jpg")).locationRemoved).toBeUndefined();
+  });
+
   it("fails on a file that is not an image", async () => {
     expect(await readPhoto(await fixture("not-an-image.jpg"))).toEqual({ ok: false });
   });
@@ -86,6 +93,13 @@ describe("capture time", () => {
     expect(timeZoneAt(48.8584, 2.2945)).toBe("Europe/Paris");
     expect(timeZoneAt(37.5796, 126.977)).toBe("Asia/Seoul");
     expect(timeZoneAt(200, 0)).toBeUndefined();
+  });
+});
+
+describe("acceptFor", () => {
+  it("adds a non-image type on Android, so Chrome doesn't open the photo picker that removes the location", () => {
+    expect(acceptFor(false)).toBe(".jpg,.jpeg,.png,.heic,.heif,.avif,.webp,.tif,.tiff");
+    expect(acceptFor(true)).toBe(".jpg,.jpeg,.png,.heic,.heif,.avif,.webp,.tif,.tiff,application/octet-stream");
   });
 });
 

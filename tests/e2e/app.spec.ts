@@ -167,6 +167,15 @@ test.describe("photos", () => {
     await expect(page.getByText("No location available")).toBeVisible();
   });
 
+  test("says when the location was removed, and has no Android tip elsewhere", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator('input[type="file"]')).not.toHaveAttribute("accept", /octet-stream/);
+    await upload(page, "android-picker.jpg");
+    await expect(page.getByTestId("no-gps-help")).toContainText("The position was removed from this photo");
+    await expect(page.getByTestId("tip-android")).toHaveCount(0);
+    await expect(page.getByTestId("map")).toHaveCount(0);
+  });
+
   test("HEIC: location, direction and a decoded preview", async ({ page }) => {
     await page.goto("/");
     await upload(page, "seoul.heic");
@@ -306,6 +315,22 @@ test.describe("photos", () => {
     await page.keyboard.press("Enter");
     await (await chooser).setFiles(fixture("paris.jpg"));
     await expect(page.getByTestId("text-latitude")).toHaveText("48.858400°");
+  });
+});
+
+test.describe("android", () => {
+  test.use({
+    locale: "en-US",
+    userAgent:
+      "Mozilla/5.0 (Linux; Android 15; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36",
+  });
+
+  test("avoids the photo picker that removes the location, and explains it", async ({ page }) => {
+    await page.goto("/");
+    // A non-image type makes Chrome open the regular file chooser instead of the photo picker.
+    await expect(page.locator('input[type="file"]')).toHaveAttribute("accept", /,application\/octet-stream$/);
+    await upload(page, "exif-no-gps.jpg");
+    await expect(page.getByTestId("tip-android")).toContainText("choose the photo with Files");
   });
 });
 
